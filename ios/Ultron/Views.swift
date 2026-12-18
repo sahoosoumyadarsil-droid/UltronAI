@@ -34,9 +34,9 @@ struct PairView: View {
         VStack(spacing: 18) {
             Orb(speaking: false, listening: false, thinking: working).frame(height: 220)
             Text("PAIR WITH YOUR MAC").font(.system(size: 15, weight: .semibold, design: .monospaced)).tracking(4).foregroundStyle(accent)
-            Text("On the Mac, open Phone link in ULTRON and press Pair a phone, then type the code.")
+            Text("Use the HTTPS address from Tailscale Serve. On the Mac, open Phone link in ULTRON, press Pair a phone, then type the code.")
                 .font(.callout).foregroundStyle(.secondary).multilineTextAlignment(.center)
-            TextField("Mac address", text: $ultron.server)
+            TextField("HTTPS Tailscale Serve address", text: $ultron.server)
                 .textInputAutocapitalization(.never).autocorrectionDisabled().keyboardType(.URL)
                 .font(.system(.footnote, design: .monospaced)).padding(12).background(field)
             TextField("6-digit code", text: $code)

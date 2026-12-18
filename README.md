@@ -88,9 +88,11 @@ You build it yourself, so you need a **Mac with Xcode** and an **iPhone**. Once 
 2. Open `ios/Ultron.xcodeproj` in Xcode.
 3. In **Signing & Capabilities**, pick your Apple ID team and change the bundle ID to something of your own.
 4. Plug in your iPhone and press **Run**.
-5. In the app, enter your computer's Tailscale address (like `http://100.x.x.x:7777`). In ULTRON on the computer, press **Phone link → Pair a phone** and type the code into the app.
+5. In the app, enter the HTTPS address from Tailscale Serve. In ULTRON on the computer, press **Phone link → Pair a phone** and type the code into the app.
 
 An installable iOS app is an `.ipa` (there is no `.ios` installer file). The **mobile builds** workflow can export an ad-hoc IPA, but iOS requires Apple signing and provisioning: set the repository variable `IOS_ADHOC_SIGNING_ENABLED` to `true`, and configure the `IOS_TEAM_ID`, `IOS_CERTIFICATE_BASE64`, `IOS_CERTIFICATE_PASSWORD`, and `IOS_PROVISIONING_PROFILE_BASE64` Actions secrets. The provisioning profile must use bundle ID `com.sahoosoumyadarsil.ultron` and include the iPhone UDIDs that should install it. Download `ultron-ios-ipa` from the workflow run and install it on a registered device.
+
+The native iOS and Android clients require HTTPS; enable Tailscale Serve on the ULTRON computer. Older devices paired over HTTP must be re-paired over HTTPS, and their old pairing should be revoked from the computer.
 
 No Mac or Apple signing? You can still use ULTRON from any phone's browser over Tailscale, just without the native iOS app.
 
@@ -98,14 +100,14 @@ No Mac or Apple signing? You can still use ULTRON from any phone's browser over 
 
 ## ◉ Android phone
 
-Android has a native WebView app in `android/` that connects to ULTRON running on your computer. Each push to `main` builds a signed, sideloadable APK; download `ultron-android-apk` from the **mobile builds** workflow run in GitHub Actions.
+Android has a native WebView app in `android/` that connects to ULTRON running on your computer. To build a signed release APK, create a private keystore with `keytool -genkeypair -v -keystore ultron-release.jks -alias ultron -keyalg RSA -keysize 2048 -validity 10000`, set repository variable `ANDROID_ADHOC_SIGNING_ENABLED` to `true`, and configure the `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, and `ANDROID_KEY_PASSWORD` Actions secrets. Create the base64 value with `base64 < ultron-release.jks | tr -d '\n'`. Keep a secure backup of that keystore: future APK updates must use the same signing key. Download `ultron-android-apk` from the **mobile builds** workflow run in GitHub Actions.
 
 1. Install [Tailscale](https://tailscale.com) on the computer and Android phone, and sign in to the same account.
 2. On the computer, open **Phone link** in ULTRON and press **Pair a phone**.
 3. Install the APK (Android may ask you to allow installs from the app you used to open it), launch **ULTRON**, and enter the computer's Tailscale URL. Prefer the HTTPS `*.ts.net` link from Tailscale Serve for microphone and camera access.
 4. Enter the six-digit pairing code shown on the computer.
 
-The phone apps are clients: ULTRON and its AI model still need to be running on the computer. Android's debug-signed APK is suitable for sideloading, not Play Store distribution.
+The phone apps are clients: ULTRON and its AI model still need to be running on the computer. The APK is signed for sideloading, not Play Store distribution.
 
 ---
 

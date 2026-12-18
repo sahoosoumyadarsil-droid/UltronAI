@@ -23,7 +23,7 @@ struct GuiView: UIViewRepresentable {
             config.mediaTypesRequiringUserActionForPlayback = []
             config.applicationNameForUserAgent = "UltronApp"   // the page checks this
             let content = WKUserContentController()
-            content.addUserScript(WKUserScript(source: Self.bridge(token: ultron.token ?? ""), injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            content.addUserScript(WKUserScript(source: Self.bridge(), injectionTime: .atDocumentStart, forMainFrameOnly: true))
             config.userContentController = content
             webView = WKWebView(frame: .zero, configuration: config)
             super.init()
@@ -46,12 +46,26 @@ struct GuiView: UIViewRepresentable {
             load()
         }
 
-        private var baseHost: String? { URL(string: ultron.baseURL)?.host }
+        private func isTrustedOrigin(_ url: URL) -> Bool {
+            guard let base = URL(string: ultron.baseURL),
+                  url.scheme?.lowercased() == "https",
+                  url.host?.lowercased() == base.host?.lowercased() else { return false }
+            return (url.port ?? 443) == (base.port ?? 443)
+        }
+
+        private func isTrustedOrigin(_ origin: WKSecurityOrigin) -> Bool {
+            guard let base = URL(string: ultron.baseURL),
+                  origin.protocol.lowercased() == "https",
+                  origin.host.lowercased() == base.host?.lowercased() else { return false }
+            return (origin.port <= 0 ? 443 : origin.port) == (base.port ?? 443)
+        }
 
         func load() {
-            guard let token = ultron.token, let url = URL(string: ultron.baseURL), let host = url.host,
+            guard let token = ultron.token, let url = URL(string: ultron.baseURL),
+                  let host = url.host, url.scheme?.lowercased() == "https",
                   let cookie = HTTPCookie(properties: [.name: "ultron_device", .value: token, .domain: host, .path: "/",
-                                                       .expires: Date().addingTimeInterval(365 * 86400)]) else { return }
+                                                       .expires: Date().addingTimeInterval(365 * 86400), .secure: "TRUE",
+                                                       HTTPCookiePropertyKey(rawValue: "HttpOnly"): "TRUE"]) else { return }
             webView.configuration.websiteDataStore.httpCookieStore.setCookie(cookie) { [weak self] in
                 self?.webView.load(URLRequest(url: url))
             }
@@ -64,11 +78,10 @@ struct GuiView: UIViewRepresentable {
             return String(String(data: data, encoding: .utf8)!.dropFirst().dropLast())
         }
 
-        /// SpeechRecognition backed by the app's recognizer, plus the device token for the page.
-        private static func bridge(token: String) -> String {
+        /// SpeechRecognition backed by the app's recognizer.
+        private static func bridge() -> String {
             """
             (() => {
-              try { localStorage.setItem('fri.device', \(js(token))); } catch {}
               const native = window.webkit.messageHandlers.ultron;
               let live = null;
               class NativeSpeechRecognition {
@@ -94,14 +107,20 @@ struct GuiView: UIViewRepresentable {
         // MARK: Messages from the page
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.frameInfo.isMainFrame,
+                  isTrustedOrigin(message.frameInfo.securityOrigin) else { return }
             let body = message.body as? [String: Any] ?? [:]
             switch body["cmd"] as? String {
             case "sr_start": ultron.voice.startWebRecognition(continuous: body["continuous"] as? Bool ?? false)
             case "sr_stop": ultron.voice.stopWebRecognition()
             case "settings": ultron.showSettings = true
+            case "copy_key":
+                guard let token = ultron.token else { return }
+                UIPasteboard.general.string = token
+                run("toast('Key copied. Paste it into the Shortcut’s X-Ultron-Token header.')")
             // Her voice: the page hands every clip to the native player.
             case "play":
-                if let u = body["url"] as? String, let url = URL(string: ultron.baseURL + u) {
+                if let u = body["url"] as? String, let url = ultron.serverURL(u) {
                     ultron.voice.enqueue(url: url, turn: body["turn"] as? Int ?? 0, rate: body["rate"] as? Double ?? 1, token: ultron.token)
                 }
             case "stop_audio": ultron.voice.stopPlayback()
@@ -114,28 +133,35 @@ struct GuiView: UIViewRepresentable {
         // MARK: Navigation
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
-            guard let url = action.request.url else { return decisionHandler(.allow) }
+            guard let url = action.request.url else { return decisionHandler(.cancel) }
             let scheme = url.scheme?.lowercased() ?? ""
-            // spotify:, sms:, tel:, shortcuts:// ... belong to other apps.
-            if !["http", "https", "about", "blob", "data"].contains(scheme) {
-                UIApplication.shared.open(url)
-                return decisionHandler(.cancel)
-            }
-            if url.host == baseHost, url.path.hasPrefix("/files/") {
+            if scheme == "https", isTrustedOrigin(url), url.path.hasPrefix("/files/") {
                 ultron.share(path: url.path)
                 return decisionHandler(.cancel)
             }
-            if url.host != baseHost, action.navigationType == .linkActivated {
-                UIApplication.shared.open(url)
-                return decisionHandler(.cancel)
+            if scheme == "https", isTrustedOrigin(url) {
+                return decisionHandler(.allow)
             }
-            decisionHandler(.allow)
+            if action.navigationType == .linkActivated,
+               (scheme == "https" || ["spotify", "sms", "tel", "shortcuts"].contains(scheme)) {
+                UIApplication.shared.open(url)
+            }
+            decisionHandler(.cancel)
         }
 
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for action: WKNavigationAction,
                      windowFeatures: WKWindowFeatures) -> WKWebView? {
             if let url = action.request.url {
-                if url.host == baseHost, url.path.hasPrefix("/files/") { ultron.share(path: url.path) } else { UIApplication.shared.open(url) }
+                if isTrustedOrigin(url), url.path.hasPrefix("/files/") {
+                    ultron.share(path: url.path)
+                } else if isTrustedOrigin(url) {
+                    webView.load(action.request)
+                } else if action.navigationType == .linkActivated {
+                    let scheme = url.scheme?.lowercased() ?? ""
+                    if scheme == "https" || ["spotify", "sms", "tel", "shortcuts"].contains(scheme) {
+                        UIApplication.shared.open(url)
+                    }
+                }
             }
             return nil
         }
@@ -166,7 +192,7 @@ struct GuiView: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
                      type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-            decisionHandler(origin.host == baseHost ? .grant : .deny)   // the camera for "what do you see?"
+            decisionHandler(isTrustedOrigin(origin) ? .grant : .deny)
         }
 
         private func present(_ vc: UIViewController) -> Void? {

@@ -49,6 +49,7 @@ function initAudio() {
 // plays her voice; it reports back whether she's speaking and how loud, for the bubble.
 const inApp = /UltronApp/.test(navigator.userAgent);
 const nativeBridge = inApp ? window.webkit.messageHandlers.ultron : null;
+if (inApp) try { localStorage.removeItem('fri.device'); } catch {}
 let nativeLevel = 0;
 if (inApp) {
   window.__ultronSpeaking = on => setSpeaking(!!on);
@@ -1407,7 +1408,7 @@ function setDeviceCookie(token) {
 }
 if (isRemote) {
   body.classList.add('remote');
-  const saved = localGet('fri.device');
+  const saved = inApp ? '' : localGet('fri.device');
   if (saved) setDeviceCookie(saved);   // before any request, so /api/gui etc. go through
 }
 
@@ -1442,6 +1443,7 @@ if (inApp) {
 }
 
 $('#shortcut-key').onclick = async () => {
+  if (inApp) { nativeBridge.postMessage({ cmd: 'copy_key' }); return; }
   try { await navigator.clipboard.writeText(localGet('fri.device') || ''); toast('Key copied. Paste it into the Shortcut’s X-Ultron-Token header.'); }
   catch { toast("Couldn't copy the key"); }
 };

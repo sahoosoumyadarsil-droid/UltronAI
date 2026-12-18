@@ -1,6 +1,7 @@
 import SwiftUI
 import UIKit
 import UserNotifications
+import WebKit
 
 struct Line: Identifiable {
     enum Who { case you, ultron }
@@ -77,8 +78,30 @@ final class UltronClient: ObservableObject {
         uname(&info)
         return withUnsafeBytes(of: &info.machine) { String(decoding: $0.prefix(while: { $0 != 0 }), as: UTF8.self) }
     }
-    var baseURL: String { base }
+    var baseURL: String { secureBaseComponents?.url?.absoluteString ?? "" }
     private var base: String { server.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "/+$", with: "", options: .regularExpression) }
+    private var secureBaseComponents: URLComponents? {
+        guard var components = URLComponents(string: base),
+              components.scheme?.lowercased() == "https",
+              components.host != nil,
+              components.user == nil, components.password == nil,
+              components.query == nil, components.fragment == nil,
+              components.path.isEmpty || components.path == "/" else { return nil }
+        components.path = ""
+        return components
+    }
+
+    func serverURL(_ path: String) -> URL? {
+        guard path.hasPrefix("/"), !path.hasPrefix("//"), !path.contains("\\"),
+              let baseURL = secureBaseComponents?.url,
+              let url = URL(string: path, relativeTo: baseURL)?.absoluteURL,
+              let base = URLComponents(url: baseURL, resolvingAgainstBaseURL: false),
+              let target = URLComponents(url: url, resolvingAgainstBaseURL: false),
+              target.scheme?.lowercased() == "https",
+              target.host?.lowercased() == base.host?.lowercased(),
+              (target.port ?? 443) == (base.port ?? 443) else { return nil }
+        return url
+    }
 
     init() {
         voice.onUtterance = { [weak self] text, interrupted in self?.say(text, interrupted: interrupted) }
@@ -118,14 +141,28 @@ final class UltronClient: ObservableObject {
         debugSay = d.string(forKey: "debugSay")
         debugAnswer = d.bool(forKey: "debugAnswer")
         #endif
+        if paired && secureBaseComponents == nil {
+            Keychain.set("token", nil)
+            paired = false
+            clearWebCredentials()
+        }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound]) { _, _ in }
         if paired { connect() }
+    }
+
+    private func clearWebCredentials() {
+        let store = WKWebsiteDataStore.default()
+        store.httpCookieStore.getAllCookies { cookies in
+            cookies.filter { $0.name == "ultron_device" }.forEach { store.httpCookieStore.delete($0) }
+        }
+        store.removeData(ofTypes: [WKWebsiteDataTypeCookies, WKWebsiteDataTypeLocalStorage],
+                         modifiedSince: .distantPast)
     }
 
     // MARK: Pairing
 
     func pair(code: String) async -> String? {
-        guard let url = URL(string: base + "/api/pair") else { return "That address isn't valid" }
+        guard let url = serverURL("/api/pair") else { return "Use the HTTPS address from Tailscale Serve to pair securely." }
         var req = URLRequest(url: url)
         req.httpMethod = "POST"
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -148,6 +185,7 @@ final class UltronClient: ObservableObject {
     func unpair() {
         Keychain.set("token", nil)
         paired = false
+        clearWebCredentials()
         disconnect()
         lines = []
         files = []
@@ -156,9 +194,9 @@ final class UltronClient: ObservableObject {
     // MARK: Connection
 
     func connect() {
-        guard socket == nil, let token, var comps = URLComponents(string: base) else { return }
+        guard socket == nil, let token, var comps = secureBaseComponents else { return }
         let origin = comps.url?.absoluteString ?? base
-        comps.scheme = comps.scheme == "https" ? "wss" : "ws"
+        comps.scheme = "wss"
         comps.path = "/ws"
         guard let url = comps.url else { return }
         var req = URLRequest(url: url)
@@ -227,7 +265,7 @@ final class UltronClient: ObservableObject {
     }
 
     private func checkStillPaired() async {
-        guard let token, let url = URL(string: base + "/api/whoami") else { return }
+        guard let token, let url = serverURL("/api/whoami") else { return }
         var req = URLRequest(url: url)
         req.setValue(token, forHTTPHeaderField: "X-Ultron-Token")
         guard let (data, _) = try? await URLSession.shared.data(for: req),
@@ -293,7 +331,7 @@ final class UltronClient: ObservableObject {
             if (m["turn"] as? Int) == turn, let t = m["text"] as? String { appendUltron(t) }
         case "audio":
             if calls.inCall, (m["turn"] as? Int) != turn || !voiceOn { log("voice clip skipped (turn \(m["turn"] ?? "?") vs \(turn), voice \(voiceOn))") }
-            if (m["turn"] as? Int) == turn, voiceOn, let u = m["url"] as? String, let url = URL(string: base + u) {
+            if (m["turn"] as? Int) == turn, voiceOn, let u = m["url"] as? String, let url = serverURL(u) {
                 voice.enqueue(url: url, turn: turn, rate: (m["rate"] as? Double) ?? 1, token: token)
             }
         case "notice":
@@ -404,7 +442,8 @@ final class UltronClient: ObservableObject {
     // MARK: Files
 
     func upload(_ data: Data, name: String) async -> String? {
-        guard let token, var comps = URLComponents(string: base + "/api/upload") else { return nil }
+        guard let token, var comps = secureBaseComponents else { return nil }
+        comps.path = "/api/upload"
         comps.queryItems = [URLQueryItem(name: "name", value: name)]
         guard let url = comps.url else { return nil }
         var req = URLRequest(url: url)
@@ -426,7 +465,7 @@ final class UltronClient: ObservableObject {
 
     /// A /files/... link tapped in the web interface: download it with the device token, then share.
     func share(path: String) {
-        guard let url = URL(string: base + path), let token else { return }
+        guard let url = serverURL(path), let token else { return }
         Task {
             var req = URLRequest(url: url)
             req.setValue(token, forHTTPHeaderField: "X-Ultron-Token")
@@ -439,7 +478,7 @@ final class UltronClient: ObservableObject {
     }
 
     func download(_ f: RemoteFile) async -> URL? {
-        guard let u = f.url, let url = URL(string: base + u), let token else { return nil }
+        guard let u = f.url, let url = serverURL(u), let token else { return nil }
         var req = URLRequest(url: url)
         req.setValue(token, forHTTPHeaderField: "X-Ultron-Token")
         guard let (tmp, resp) = try? await URLSession.shared.download(for: req),

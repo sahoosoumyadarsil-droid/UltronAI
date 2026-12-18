@@ -2,6 +2,8 @@ plugins {
     id "com.android.application"
 }
 
+def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+
 android {
     namespace "com.sahoosoumyadarsil.ultron"
     compileSdk 35
@@ -12,5 +14,20 @@ android {
         targetSdk 35
         versionCode 1
         versionName "1.0"
+    }
+
+    signingConfigs {
+        release {
+            if (keystorePath) storeFile file(keystorePath)
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+        }
+    }
+
+    buildTypes {
+        release {
+            signingConfig signingConfigs.release
+        }
     }
 }

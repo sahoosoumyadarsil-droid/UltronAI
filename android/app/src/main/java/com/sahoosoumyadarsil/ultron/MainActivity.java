@@ -68,8 +68,20 @@ public final class MainActivity extends Activity {
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri target = request.getUrl();
                 if (sameOrigin(serverUri, target)) return false;
-                openExternal(target);
+                if (request.isForMainFrame() && request.hasGesture()) openExternal(target);
                 return true;
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                Uri target = Uri.parse(url);
+                if (sameOrigin(serverUri, target)) return false;
+                return true;
+            }
+
+            @Override
+            public void onPageStarted(WebView view, String url, android.graphics.Bitmap favicon) {
+                if (!sameOrigin(serverUri, Uri.parse(url))) view.stopLoading();
             }
         });
         webView.setWebChromeClient(new WebChromeClient() {
@@ -114,7 +126,7 @@ public final class MainActivity extends Activity {
 
         AlertDialog.Builder builder = new AlertDialog.Builder(this)
                 .setTitle("Connect to your ULTRON computer")
-                .setMessage("Enter the HTTPS Tailscale Serve address, or a private Tailscale IP and port.")
+                .setMessage("Enter the HTTPS address from Tailscale Serve. HTTP connections are not supported.")
                 .setView(container)
                 .setPositiveButton("Connect", null);
         if (!required) builder.setNegativeButton("Cancel", null);
@@ -124,7 +136,7 @@ public final class MainActivity extends Activity {
                 .setOnClickListener(view -> {
                     Uri url = parseServerUrl(input.getText().toString().trim());
                     if (url == null) {
-                        input.setError("Enter a valid http:// or https:// server URL");
+                        input.setError("Enter a valid HTTPS server URL");
                         return;
                     }
                     serverUri = url;
@@ -188,7 +200,7 @@ public final class MainActivity extends Activity {
 
     private void openExternal(Uri target) {
         String scheme = target.getScheme();
-        if (!"https".equalsIgnoreCase(scheme) && !"http".equalsIgnoreCase(scheme)) return;
+        if (!"https".equalsIgnoreCase(scheme)) return;
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, target));
         } catch (android.content.ActivityNotFoundException ignored) {
@@ -202,7 +214,9 @@ public final class MainActivity extends Activity {
             String scheme = uri.getScheme();
             if (uri.getHost() == null || uri.getHost().isEmpty()
                     || uri.getUserInfo() != null || uri.getFragment() != null
-                    || (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))) {
+                    || uri.getQuery() != null
+                    || (uri.getPath() != null && !uri.getPath().isEmpty() && !"/".equals(uri.getPath()))
+                    || !"https".equalsIgnoreCase(scheme)) {
                 return null;
             }
             return uri;
@@ -217,7 +231,11 @@ public final class MainActivity extends Activity {
                 && first.getHost() != null && second.getHost() != null
                 && first.getScheme().equalsIgnoreCase(second.getScheme())
                 && first.getHost().equalsIgnoreCase(second.getHost())
-                && first.getPort() == second.getPort();
+                && effectivePort(first) == effectivePort(second);
+    }
+
+    private static int effectivePort(Uri uri) {
+        return uri.getPort() == -1 ? 443 : uri.getPort();
     }
 
     private int dp(int value) {
