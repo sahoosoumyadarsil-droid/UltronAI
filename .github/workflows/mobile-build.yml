@@ -124,3 +124,53 @@ jobs:
           path: ${{ runner.temp }}/ULTRON.ipa
           if-no-files-found: error
           retention-days: 30
+
+  release:
+    if: >-
+      always() &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      (needs.android.result == 'success' || needs.ios.result == 'success')
+    needs: [android, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download Android APK
+        if: needs.android.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: ultron-android-apk
+          path: ${{ runner.temp }}/release-assets/android
+      - name: Download iOS IPA
+        if: needs.ios.result == 'success'
+        uses: actions/download-artifact@v4
+        with:
+          name: ultron-ios-ipa
+          path: ${{ runner.temp }}/release-assets/ios
+      - name: Prepare release files and checksums
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/release"
+          if [[ "${{ needs.android.result }}" == "success" ]]; then
+            install -m 0644 "$RUNNER_TEMP/release-assets/android/app-release.apk" "$RUNNER_TEMP/release/ULTRON-android.apk"
+          fi
+          if [[ "${{ needs.ios.result }}" == "success" ]]; then
+            install -m 0644 "$RUNNER_TEMP/release-assets/ios/ULTRON.ipa" "$RUNNER_TEMP/release/ULTRON-ios.ipa"
+          fi
+          cd "$RUNNER_TEMP/release"
+          sha256sum ULTRON-* > SHA256SUMS
+      - name: Publish signed installers to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" \
+              --verify-tag \
+              --generate-notes \
+              --title "ULTRON $GITHUB_REF_NAME"
+          fi
+          gh release upload "$GITHUB_REF_NAME" \
+            "$RUNNER_TEMP/release/ULTRON-"* \
+            "$RUNNER_TEMP/release/SHA256SUMS" \
+            --clobber
