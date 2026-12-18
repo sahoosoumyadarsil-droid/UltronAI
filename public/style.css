@@ -509,7 +509,7 @@ body.listening .mic::after { animation: micPulse 1.1s infinite; }
 #face-gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.6s ease; }
 #face-gl.on { opacity: 1; }
 
-/* ULTRON, with the credit glitching underneath. */
+/* ULTRON title. */
 #title { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 3.4vh; pointer-events: none; }
 #title[hidden] { display: none; }
 #title-name {
@@ -517,21 +517,14 @@ body.listening .mic::after { animation: micPulse 1.1s infinite; }
   font-size: clamp(84px, 16.5vw, 300px); line-height: 0.86; letter-spacing: 0.3em; padding-left: 0.3em;
   color: #e6ebf0; text-shadow: 0 0 70px rgba(255, 45, 45, 0.3);
 }
-#title-name::before, #title-name::after, #title-credit::before {
+#title-name::before, #title-name::after {
   content: attr(data-text); position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen;
 }
 #title-name::before, #title-name::after { padding-left: 0.3em; }
 #title.locked #title-name::before { color: #ff2d2d; animation: slicesA 2.3s steps(1) infinite; }
 #title.locked #title-name::after { color: #5ef2ff; opacity: 0.55; animation: slicesB 1.9s steps(1) infinite; }
 #title.locked #title-name { animation: titleShake 2.3s steps(1) infinite; }
-#title-credit {
-  position: relative; margin: 0; min-height: 1.2em; font-family: var(--mono); font-weight: 500; text-transform: uppercase;
-  font-size: clamp(11px, 1.05vw, 16px); letter-spacing: 0.72em; padding-left: 0.72em; color: var(--cyan); opacity: 0;
-  text-shadow: 0 0 14px rgba(255, 45, 45, 0.6);
-}
-#title-credit::before { padding-left: 0.72em; color: #e6ebf0; animation: slicesA 1.6s steps(1) infinite reverse; }
-#title.credit #title-credit { opacity: 1; animation: creditFlicker 3.2s steps(1) infinite; }
-#title.out #title-name, #title.out #title-credit { animation: titleOut 0.42s steps(7) forwards; }
+#title.out #title-name { animation: titleOut 0.42s steps(7) forwards; }
 @keyframes slicesA {
   0%, 100% { transform: none; clip-path: inset(0 0 100% 0); }
   7% { transform: translateX(-0.06em); clip-path: inset(14% 0 64% 0); }
@@ -549,7 +542,6 @@ body.listening .mic::after { animation: micPulse 1.1s infinite; }
   64% { clip-path: inset(0 0 100% 0); }
 }
 @keyframes titleShake { 0%, 100% { transform: none; } 44% { transform: translateX(3px) skewX(-2deg); } 46% { transform: none; } 72% { transform: translateX(-2px); } 73% { transform: none; } }
-@keyframes creditFlicker { 0%, 100% { opacity: 1; } 31% { opacity: 0.25; } 32% { opacity: 1; } 63% { opacity: 0.6; transform: translateX(4px); } 64% { opacity: 1; transform: none; } }
 @keyframes titleOut {
   0% { opacity: 1; transform: none; clip-path: inset(0); }
   30% { transform: translateX(-24px) scaleY(1.1); clip-path: inset(18% 0 46% 0); filter: brightness(2); }

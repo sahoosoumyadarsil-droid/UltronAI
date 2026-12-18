@@ -120,7 +120,7 @@ function scramble(el, text, ms, onTick) {
 /** Plays the start-up sequence over the start screen. Resolves when the interface should appear. */
 export async function intro() {
   const el = $('#intro'), boot = $('#boot'), quote = $('#quote'), strings = $('#strings'), log = $('#bootlog');
-  const title = $('#title'), name = $('#title-name'), credit = $('#title-credit'), faceCanvas = $('#face-gl');
+  const title = $('#title'), name = $('#title-name'), faceCanvas = $('#face-gl');
   unlock();
   let skipped = false, wake = null;
   const wait = ms => skipped ? Promise.resolve() : new Promise(r => {
@@ -145,7 +145,7 @@ export async function intro() {
   log.hidden = true;
   title.hidden = true;
   title.className = '';
-  name.textContent = credit.textContent = '';
+  name.textContent = '';
   faceCanvas.classList.remove('on');
   const words = [...quote.children];
   const stopNoise = reduced ? () => {} : runNoise($('#intro-noise'));
@@ -160,8 +160,7 @@ export async function intro() {
   if (reduced) {
     // No motion: the title, then the face, each held for a moment.
     name.textContent = name.dataset.text = 'ULTRON';
-    credit.textContent = credit.dataset.text = 'Made by Ardit';
-    title.hidden = false; title.className = 'credit';
+    title.hidden = false;
     await wait(1600);
     title.hidden = true;
     if (face) { face.set('uForm', 1.3); face.set('uEyes', 1); faceCanvas.classList.add('on'); await wait(1800); }
@@ -184,16 +183,13 @@ export async function intro() {
     log.hidden = true;
     log.classList.remove('out');
 
-    // 1, ULTRON. The name scrambles into place; the credit glitches in underneath.
+    // 1, ULTRON. The name scrambles into place.
     title.hidden = false;
     play('braam');
     let n = 0;
     await scramble(name, 'ULTRON', 900, () => { if (n++ % 3 === 0) play('glitch', 0.25); });
     title.classList.add('locked');
     await wait(520);
-    title.classList.add('credit');
-    n = 0;
-    await scramble(credit, 'Made by Ardit', 650, () => { if (n++ % 2 === 0) play('tick'); });
     await wait(1900);
     title.classList.add('out');
     play('glitch', 0.9);
