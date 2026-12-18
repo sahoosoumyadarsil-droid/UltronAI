@@ -1770,6 +1770,7 @@ const TOOLS = {
     if (/^auto_(approve|authorize)$/.test(key) && /^(on|true|yes|1|enabled?)$/i.test(String(value).trim()) && !s.autoApprove) {
       confirmed = !!(await s.request({ type: 'confirm_request', command: 'Turn on Auto-authorize: shell commands, AppleScript and interface scripts will run without asking.' }, 120000));
       if (!confirmed) return { ok: false, error: 'The user did not authorize turning auto-authorize on' };
+      s.autoApprove = true;
     }
     return guiCall(s, 'set', { setting: key, value, confirmed });
   },
@@ -2264,6 +2265,7 @@ class Session {
     this.title = CONFIG.title;
     this.tts = true;
     this.autoApprove = CONFIG.autoApprove;
+    this.autoApproveRequest = 0;
     this.history = CONVO;
     this.turn = 0;
     this.abort = null;
@@ -2728,20 +2730,33 @@ wss.on('connection', async (ws, req) => {
       case 'keep_awake': setKeepAwake(!!m.on); break;
       case 'do': directDo(s, String(m.tool || ''), m.args || {}); break;
       case 'reset': CONVO.length = 0; break;
-      case 'config':
-        if (typeof m.model === 'string' && m.model && m.model !== s.model) { s.model = m.model; warmUp(m.model); }
-        if (typeof m.coderModel === 'string') s.coderModel = m.coderModel;
-        if (typeof m.tts === 'boolean') s.tts = m.tts;
-        if (typeof m.autoApprove === 'boolean') s.autoApprove = m.autoApprove;
-        if (VOICES.some(v => v.id === m.voice)) s.voice = m.voice;
-        if (Number.isFinite(m.pitch)) s.pitch = clamp(Number(m.pitch), 0.5, 2);
-        if (Number.isFinite(m.speed)) s.speed = clamp(Number(m.speed), 0.5, 2);
-        if (!s.remote) {
-          PREFS = { voice: s.voice, pitch: s.pitch, speed: s.speed, model: s.model, coderModel: s.coderModel };
-          fsp.writeFile(PREFS_FILE, JSON.stringify(PREFS, null, 2)).catch(() => {});
-          for (const c of clients) if (c.native) applyPrefs(c);
-        }
+      case 'config': {
+        (async () => {
+          if (typeof m.model === 'string' && m.model && m.model !== s.model) { s.model = m.model; warmUp(m.model); }
+          if (typeof m.coderModel === 'string') s.coderModel = m.coderModel;
+          if (typeof m.tts === 'boolean') s.tts = m.tts;
+          if (typeof m.autoApprove === 'boolean') {
+            if (m.autoApprove && !s.autoApprove) {
+              const requestId = ++s.autoApproveRequest;
+              const confirmed = !!(await s.request({ type: 'confirm_request', command: 'Turn on Auto-authorize: shell commands, AppleScript and interface scripts will run without asking.' }, 120000));
+              if (requestId === s.autoApproveRequest) s.autoApprove = confirmed;
+            } else if (!m.autoApprove) {
+              ++s.autoApproveRequest;
+              s.autoApprove = false;
+            }
+            if (typeof m.autoApprove === 'boolean') s.send({ type: 'auto_approve', value: s.autoApprove });
+          }
+          if (VOICES.some(v => v.id === m.voice)) s.voice = m.voice;
+          if (Number.isFinite(m.pitch)) s.pitch = clamp(Number(m.pitch), 0.5, 2);
+          if (Number.isFinite(m.speed)) s.speed = clamp(Number(m.speed), 0.5, 2);
+          if (!s.remote) {
+            PREFS = { voice: s.voice, pitch: s.pitch, speed: s.speed, model: s.model, coderModel: s.coderModel };
+            fsp.writeFile(PREFS_FILE, JSON.stringify(PREFS, null, 2)).catch(() => {});
+            for (const c of clients) if (c.native) applyPrefs(c);
+          }
+        })();
         break;
+      }
       case 'client_log': if (s.remote) phoneLog(s, String(m.text || '').slice(0, 300)); break;   // the iPhone app's diagnostics
     }
   });

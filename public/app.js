@@ -426,6 +426,10 @@ async function handle(m) {
       addLine('ultron', m.text);
       if (m.kind === 'timer') toast(m.text);
       break;
+    case 'auto_approve':
+      $('#opt-auto').checked = !!m.value;
+      localSet('ultron.autoApprove', String($('#opt-auto').checked));
+      break;
     case 'request_frame': {
       const frame = await captureFrame();
       send({ type: 'reply', id: m.id, value: frame });
