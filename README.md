@@ -94,6 +94,19 @@ No Mac? You can still use ULTRON from any phone's browser over Tailscale, just w
 
 ---
 
+## ◉ Android phone
+
+Android uses ULTRON's mobile web app in Chrome; no separate Android app build is required.
+
+1. Install [Tailscale](https://tailscale.com) on the computer and Android phone, and sign in to the same account.
+2. On the computer, open **Phone link** in ULTRON and press **Pair a phone**.
+3. On Android, open the computer's Tailscale link shown by ULTRON in Chrome (use the HTTPS `*.ts.net` link if Tailscale Serve is enabled; otherwise use the `http://100.x.x.x:7777` link), then enter the six-digit pairing code. Pairing is remembered by Chrome on that device.
+4. In Chrome, open the menu and choose **Install app** or **Add to Home screen** to use ULTRON like an app.
+
+For microphone and speech features, use the HTTPS `*.ts.net` link from Tailscale Serve. On the HTTP IP link, Android may block microphone access; typing still works.
+
+---
+
 ## ◉ Pick a brain
 
 The first start downloads `gemma3:12b` (about 8 GB). You can switch models any time in the left panel.
