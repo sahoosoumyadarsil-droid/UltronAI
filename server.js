@@ -31,7 +31,7 @@ const CONFIG = {
   rate: Number(process.env.ULTRON_RATE) || 188, // words/min for the `say` fallback
   speechRate: Number(process.env.ULTRON_SPEECH_RATE) || 0.52, // 0..1 for the Swift engine
   title: process.env.ULTRON_TITLE || 'boss',
-  autoApprove: process.env.ULTRON_AUTO_APPROVE !== '0', // run shell commands without asking
+  autoApprove: process.env.ULTRON_AUTO_APPROVE === '1', // opt in explicitly to run shell commands without asking
 };
 
 // One context size for every call, changing num_ctx forces Ollama to reload the model.

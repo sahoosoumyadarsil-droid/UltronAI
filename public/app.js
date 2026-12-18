@@ -952,7 +952,7 @@ $('#opt-clap').onchange = e => {
     else { toast('Listening for a double-clap. The mic dot flashes when it hears one.'); }
   }
 };
-$('#opt-auto').checked = localGet('ultron.autoApprove') !== 'false';
+$('#opt-auto').checked = localGet('ultron.autoApprove') === 'true';
 let autoUnlock = false;   // set only while a user-confirmed gui_set turns auto-authorize on
 $('#opt-auto').onchange = e => {
   if (e.target.checked && !e.isTrusted && !autoUnlock) { e.target.checked = false; return; }

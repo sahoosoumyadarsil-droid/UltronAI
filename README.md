@@ -29,7 +29,7 @@ ULTRON runs on your own computer. It hears your voice, looks through your webcam
 No cloud. No company on the other end. Just you, [Ollama](https://ollama.com), and a machine that does what it's told.
 
 > [!WARNING]
-> **This is not a toy.** ULTRON has real control of your computer and runs commands **without asking** (dangerous ones still ask first). Read [Safety](#-safety) before you start it.
+> **This is not a toy.** ULTRON has real control of your computer. Commands require approval by default, and Auto-authorize must be explicitly enabled. Read [Safety](#-safety) before you start it.
 
 > [!NOTE]
 > **There is no `.exe` or `.dmg` download.** ULTRON runs from the source code. Follow the steps below, it takes about 5 minutes.
@@ -129,7 +129,7 @@ Download one with `ollama pull <model>`. For building websites, a coding model l
 
 ## ◉ Safety
 
-- ULTRON runs commands **without asking** by default. Dangerous ones (deleting your drive, `sudo`, `format`, shutting down…) still ask first. Turn off **Auto-authorize** in the left panel to approve every command yourself.
+- ULTRON requires approval before running commands by default. Enable **Auto-authorize** only if you understand the risk. Turning it on requires confirmation and can allow shell or scripting actions without a per-command prompt.
 - It only listens on your own computer, never your Wi-Fi network.
 - Everything it remembers stays in the `memory/` folder on your disk.
 - Small models make mistakes. Keep backups.
