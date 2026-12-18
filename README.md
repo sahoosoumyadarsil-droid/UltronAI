@@ -43,7 +43,7 @@ No cloud. No company on the other end. Just you, [Ollama](https://ollama.com), a
 
    ```bash
    xcode-select --install
-   git clone https://github.com/arditbe/UltronAI.git
+   git clone https://github.com/sahoosoumyadarsil-droid/UltronAI.git
    cd UltronAI
    ./start.sh
    ```
@@ -63,12 +63,12 @@ No cloud. No company on the other end. Just you, [Ollama](https://ollama.com), a
 2. Open **PowerShell** and run:
 
    ```powershell
-   git clone https://github.com/arditbe/UltronAI.git
+   git clone https://github.com/sahoosoumyadarsil-droid/UltronAI.git
    cd UltronAI
    .\start.bat
    ```
 
-   Or download the ZIP from GitHub (**Code → Download ZIP**), unzip it, and double-click **`start.bat`**.
+   Or download the ZIP from [your GitHub repository](https://github.com/sahoosoumyadarsil-droid/UltronAI/archive/refs/heads/main.zip), unzip it, and double-click **`start.bat`**.
 
 3. ULTRON opens in Chrome or Edge. Click **Initialize** and start talking.
 
